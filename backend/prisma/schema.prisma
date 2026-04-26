@@ -1,0 +1,123 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider      = "prisma-client"
+  output        = "../src/generated/prisma"
+  moduleFormat  = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkingArrangement {
+  REMOTE
+  ONSITE
+  HYBRID
+}
+
+enum Status {
+  NEW
+  ASSIGNED
+  TRANSCRIBED
+  REVIEWED
+  COMPLETED
+}
+
+enum Role {
+  ADMIN
+  REPORTER
+  EDITOR
+  VISITOR
+}
+
+model Location{
+  id String @id @default(uuid())
+  name String
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  users User[]
+  jobs Job[]
+
+  @@index([deletedAt, name])
+  @@map("locations")
+}
+
+model User {
+  id String @id @default(uuid())
+  name String
+  email String @unique
+  phoneNumber String? @unique @map("phone_number")
+  password String
+  workingHourRate Decimal? @db.Decimal(10, 2) @map("working_hour_rate")
+
+  workingArrangement WorkingArrangement? @map("working_arrangement")
+  role Role @default(VISITOR)
+
+  location Location? @relation(fields: [locationId], references: [id])
+  locationId String? @map("location_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  reporters Job[] @relation("reporterRelation")
+  editors Job[] @relation("editorRelation")
+  userJobHistories JobHistory[]
+
+  @@index([email, phoneNumber, workingArrangement, role, locationId, deletedAt])
+  @@map("users")
+}
+
+model Job {
+  id String @id @default(uuid())
+  caseName String @map("case_name")
+  status Status @default(NEW)
+  arrangementType WorkingArrangement @map("arrengement_type")
+  durationInHour Int @default(0)
+  earnings Decimal? @db.Decimal(10, 2) @map("earnings")
+
+  reporter User? @relation("reporterRelation", fields: [reporterId], references: [id])
+  reporterId String? @map("reporter_id")
+
+  editor User? @relation("editorRelation", fields: [editorId], references: [id])
+  editorId String? @map("editor_id")
+
+  location Location @relation(fields: [locationId], references: [id])
+  locationId String @map("location_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  jobHistories JobHistory[]
+
+  @@index([deletedAt, status, reporterId, editorId, locationId, arrangementType])
+  @@map("jobs")
+}
+
+model JobHistory {
+  id String @id @default(uuid())
+
+  job Job @relation(fields: [jobId], references: [id])
+  jobId String @map("job_id")
+
+  status Status
+
+  changed User @relation(fields: [changedBy], references: [id])  
+  changedBy String @map("changed_by")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@index([jobId, deletedAt, changedBy])
+  @@map("job_histories")
+}
+
